@@ -1,5 +1,7 @@
 ﻿# Supply Chain & Inventory Tracker System
 
+[![tests](https://github.com/anugyajais/Supply-Chain-Inventory-Tracker/actions/workflows/tests.yml/badge.svg)](https://github.com/anugyajais/Supply-Chain-Inventory-Tracker/actions/workflows/tests.yml)
+
 A full-stack, multi-echelon Supply Chain Management (SCM) system built with Django. This application handles complex Master Data Management (MDM), transactional purchasing workflows, real-time inventory tracking, and immutable audit trails.
 
 Designed to demonstrate enterprise-grade backend architecture, including database locks, atomic transactions, and Role-Based Access Control (RBAC).
@@ -12,6 +14,10 @@ Designed to demonstrate enterprise-grade backend architecture, including databas
 - **Role-Based Access Control (RBAC):** Superuser dashboard for Master Data provision and restricted operator access for transactional workflows.
 - **Immutable Audit Trail:** Every stock change generates a permanent `StockMovement` record detailing the user, timestamp, and reference document.
 - **Optimized Queries:** Utilizes Django's `select_related` and `prefetch_related` to prevent N+1 query problems on complex list views.
+
+## 🧪 Testing
+
+96 automated tests (pytest-django + Playwright) run in GitHub Actions against PostgreSQL on every push. They cover auth and JWT, role-based access, stock integrity, order workflows and browser end-to-end journeys. The suite found 8 defects, logged in [DEFECTS.md](DEFECTS.md). See [TESTING.md](TESTING.md) for details.
 
 ## 💻 Tech Stack
 
