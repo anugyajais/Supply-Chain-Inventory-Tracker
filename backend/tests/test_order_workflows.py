@@ -12,7 +12,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from inventory.models import InventoryLevel, StockMovement
+from inventory.models import DemandHistory, InventoryLevel, StockMovement
 from orders.models import (
     PurchaseOrder, SalesOrder, SalesOrderItem, TransferOrder, TransferOrderItem,
 )
@@ -177,10 +177,7 @@ class TestTransferWorkflow:
 # --------------------------------------------------------------------------
 # Sales
 # --------------------------------------------------------------------------
-@pytest.mark.defect
-@pytest.mark.xfail(raises=NameError,
-                   reason="DEF-02: workflows.py uses models.F without importing models, "
-                          "so every sale crashes and rolls back")
+# Regression test for DEF-02 (fixed)
 def test_sale_deducts_stock(product, store, stock):
     stock(product, store, 10)
     order = SalesOrder.objects.create(store=store)
@@ -189,3 +186,14 @@ def test_sale_deducts_stock(product, store, stock):
     result = fulfill_sales_order(order)
     assert result["fully_fulfilled"] is True
     assert level(product, store).quantity_on_hand == 6
+
+
+def test_two_sales_on_one_day_add_up_in_demand_history(product, store, stock):
+    stock(product, store, 10)
+    for qty in (4, 3):
+        order = SalesOrder.objects.create(store=store)
+        SalesOrderItem.objects.create(sales_order=order, product=product,
+                                      quantity_ordered=qty, unit_price=Decimal("15.00"))
+        fulfill_sales_order(order)
+    assert DemandHistory.objects.get().quantity_sold == 7
+    assert level(product, store).quantity_on_hand == 3

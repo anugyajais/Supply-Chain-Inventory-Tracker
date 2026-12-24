@@ -17,7 +17,7 @@ Designed to demonstrate enterprise-grade backend architecture, including databas
 
 ## 🧪 Testing
 
-96 automated tests (pytest-django + Playwright) run in GitHub Actions against PostgreSQL on every push. They cover auth and JWT, role-based access, stock integrity, order workflows and browser end-to-end journeys. The suite found 8 defects, logged in [DEFECTS.md](DEFECTS.md). See [TESTING.md](TESTING.md) for details.
+99 automated tests (pytest-django + Playwright) run in GitHub Actions against PostgreSQL on every push. They cover auth and JWT, role-based access, stock integrity, order workflows and browser end-to-end journeys. The suite found 8 defects (2 fixed so far), logged in [DEFECTS.md](DEFECTS.md). See [TESTING.md](TESTING.md) for details.
 
 ## 💻 Tech Stack
 

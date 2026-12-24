@@ -2,8 +2,10 @@ from django.db import transaction
 from django.contrib import messages
 from network.models import Location
 from django.contrib.auth.decorators import login_required
-from inventory.models import Product, InventoryLevel
+from django.core.exceptions import ValidationError
+from inventory.models import Product
 from .models import PurchaseOrder, PurchaseOrderItem
+from .workflows import confirm_purchase_order, receive_purchase_order
 from django.shortcuts import render, redirect, get_object_or_404
 
 @login_required
@@ -72,33 +74,40 @@ def order_list(request):
     ).order_by('-created_at')
     
     return render(request, 'order_list.html', {'purchase_orders': purchase_orders})
+
+
 @login_required
 def receive_po(request, po_id):
-    if request.method == 'POST':
-        po = get_object_or_404(PurchaseOrder, id=po_id)
-        
-        # Security check: Only receive it if it's not already received
-        if po.status != 'received':
-            try:
-                # 1. Update the order status
-                po.status = 'received'
-                po.save()
+    if request.method != 'POST':
+        return redirect('order_list')
 
-                # 2. Loop through the items and update the physical inventory!
-                for item in po.items.all():
-                    # Get the inventory level at the destination warehouse, or create it if it's new
-                    inventory, created = InventoryLevel.objects.get_or_create(
-                        product=item.product,
-                        location=po.destination,
-                        defaults={'quantity_on_hand': 0, 'reorder_point': 10}
-                    )
-                    
-                    # Add the received stock!
-                    inventory.quantity_on_hand += item.ordered_quantity
-                    inventory.save()
-                
-                messages.success(request, f"Success! PO #{po.id} received. Inventory has been updated.")
-            except Exception as e:
-                messages.error(request, f"Error processing receipt: {str(e)}")
-        
+    try:
+        # Everything inside this block saves together, or not at all
+        with transaction.atomic():
+            # Lock the order row, so a double-click cannot receive it twice
+            po = get_object_or_404(
+                PurchaseOrder.objects.select_for_update(), id=po_id
+            )
+            if po.status == 'received':
+                return redirect('order_list')
+
+            # A draft has to be confirmed before it can be received
+            if po.status == 'draft':
+                confirm_purchase_order(po, user=request.user)
+
+            # The tested workflow adds the stock AND writes the StockMovement rows
+            receive_purchase_order(po, {
+                'items': [
+                    {
+                        'purchase_order_item_id': item.id,
+                        'quantity_received': item.ordered_quantity - item.received_quantity,
+                    }
+                    for item in po.items.all()
+                    if item.received_quantity < item.ordered_quantity
+                ],
+            }, user=request.user)
+        messages.success(request, f"Success! {po.po_number} received. Inventory has been updated.")
+    except ValidationError as e:
+        messages.error(request, f"Could not receive this order: {' '.join(e.messages)}")
+
     return redirect('order_list')

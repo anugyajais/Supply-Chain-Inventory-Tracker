@@ -45,6 +45,16 @@ class StockMovementAdmin(admin.ModelAdmin):
     readonly_fields = ['created_at']
     date_hierarchy = 'created_at'
 
+    # The audit trail is read-only: nobody can add, edit or delete rows here
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(ReorderAlert)
 class ReorderAlertAdmin(admin.ModelAdmin):
