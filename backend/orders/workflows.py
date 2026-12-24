@@ -2,6 +2,7 @@
 Order workflow functions for purchase orders, transfers, and sales.
 """
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from django.core.exceptions import ValidationError
 from inventory.utils import update_inventory
@@ -407,13 +408,15 @@ def fulfill_sales_order(sales_order, user=None):
             })
         
         # Record demand for reorder calculations
-        DemandHistory.objects.update_or_create(
+        # First make sure today's row exists, then let the database do the adding
+        demand, _ = DemandHistory.objects.get_or_create(
             product=item.product,
             location=sales_order.store,
             date=timezone.now().date(),
-            defaults={
-                'quantity_sold': models.F('quantity_sold') + item.quantity_ordered
-            }
+            defaults={'quantity_sold': 0}
+        )
+        DemandHistory.objects.filter(pk=demand.pk).update(
+            quantity_sold=F('quantity_sold') + item.quantity_ordered
         )
     
     # Update order status

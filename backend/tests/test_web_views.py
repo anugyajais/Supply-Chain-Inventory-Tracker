@@ -97,15 +97,29 @@ class TestReceivePurchaseOrderPage:
         po.refresh_from_db()
         assert po.status == "draft"
 
-    @pytest.mark.defect
-    @pytest.mark.xfail(reason="DEF-08: the Receive button updates stock directly and skips "
-                              "update_inventory, so no StockMovement audit row is written")
+    # Regression test for DEF-08 (fixed)
     def test_receive_writes_audit_trail(self, operator_client, make_po):
         po = make_po(quantity=40)
         operator_client.post(reverse("receive_po", args=[po.id]))
         movement = StockMovement.objects.get()
         assert movement.quantity == 40
         assert movement.movement_type == "purchase"
+
+    def test_cancelled_po_cannot_be_received(self, operator_client, make_po):
+        po = make_po(quantity=40, status="cancelled")
+        operator_client.post(reverse("receive_po", args=[po.id]))
+        po.refresh_from_db()
+        assert po.status == "cancelled"
+        assert StockMovement.objects.count() == 0
+
+    def test_audit_trail_is_read_only_in_admin(self, admin_client, operator_client, make_po, admin_user):
+        operator_client.post(reverse("receive_po", args=[make_po(quantity=40).id]))
+        movement = StockMovement.objects.get()
+        admin_client.force_login(admin_user)
+        for action in ("change", "delete"):
+            url = reverse(f"admin:inventory_stockmovement_{action}", args=[movement.id])
+            assert admin_client.post(url, {"post": "yes"}).status_code == 403
+        assert StockMovement.objects.count() == 1
 
 
 class TestDashboard:
